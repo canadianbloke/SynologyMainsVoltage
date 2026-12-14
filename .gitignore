@@ -1,0 +1,6 @@
+# The GitHub repo is public: local settings and readings stay on this PC.
+config.local.json
+.env
+data/
+__pycache__/
+.claude/settings.local.json

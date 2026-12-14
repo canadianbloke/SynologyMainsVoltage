@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mains voltage</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--ink:#1a1a1a;--ink2:#5f5f5f;--grid:#e4e4e2;--line:#c2c2c2;--none:#ececea;--b0:#0aac23;--b1:#fbb315;--b2:#f07a3c;--b3:#c9252d;--blue:#257de0;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#111;--card:#191919;--ink:#efefef;--ink2:#a5a5a5;--grid:#303030;--line:#555;--none:#262626;--blue:#338ced;--b3:#e0434a}}
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:auto;padding:18px 16px 40px}h1{font-size:22px;margin:0}h2{font-size:17px;margin:0}p{margin:3px 0 8px;color:var(--ink2);font-size:14px}
+section,.tile{background:var(--card);border:1px solid var(--grid);border-radius:10px;padding:14px 16px;margin:12px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.top{position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5;border-bottom:1px solid var(--grid)}
+.grp{display:inline-flex;gap:4px;align-items:center}.head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+button,input,select{font:inherit;font-size:14px;padding:4px 10px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px}
+button{cursor:pointer}button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}input[type=number]{width:78px}
+.key{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:13px;color:var(--ink2);margin-top:8px}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0}.tile{margin:0}.tile b{display:block;font-size:24px;font-weight:600}.tile span{font-size:13px;color:var(--ink2)}
+svg{display:block;width:100%;height:auto;touch-action:pan-y}text{fill:var(--ink2);font-size:11px}[data-day]{cursor:pointer}[data-day]:hover{opacity:.75}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--card);padding:6px 9px;border-radius:6px;font-size:13px;white-space:pre-line;display:none;z-index:9;max-width:300px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid var(--grid)}tbody tr{cursor:pointer}tbody tr:hover{background:var(--none)}.scroll{overflow-x:auto}
+#status.warn{color:var(--b3);font-weight:600}details summary{cursor:pointer;font-weight:600}
+</style></head><body><main>
+<div class="head"><h1>Mains voltage</h1><span id="status"></span></div>
+<div class="top"><div class="row">
+<span class="grp" id="src"><button data-src="input">Input (mains)</button><button data-src="output">Output (UPS sockets)</button></span>
+<span class="grp" id="presets"><button data-p="7">7 days</button><button data-p="30">30 days</button><button data-p="90">90 days</button><button data-p="0">All</button></span>
+<span class="grp"><button id="back" aria-label="Earlier">&#9664;</button><input type="date" id="from" aria-label="From"><span>to</span><input type="date" id="to" aria-label="To"><button id="fwd" aria-label="Later">&#9654;</button></span>
+<button id="latest">Latest day</button></div><div class="key" id="key"></div></div>
+<div class="tiles" id="tiles"></div>
+<section id="daybox" hidden><div class="head"><h2 id="dayname"></h2><span class="grp"><button id="dprev">&#9664; Day before</button><button id="dnext">Day after &#9654;</button><button id="dzoom" hidden>Whole day</button><button id="dclose">Close</button></span></div>
+<p>Every reading, minute by minute. Drag across the chart to zoom in. Grey means no reading.</p><div id="day"></div></section>
+<section><div class="head"><h2>A. When is it high or low?</h2><span class="grp"><button data-hm="0">Hourly average</button><button data-hm="1">Hourly highest</button><button data-hm="2">Hourly lowest</button></span></div><p>One column per day, one row per hour. Click any day to see it minute by minute.</p><div id="a"></div></section>
+<section><div class="head"><h2>B. Daily range</h2><span class="grp"><label>Scale <select id="scale"><option value="close">Close-up</option><option value="full">Full limits</option><option value="own">My own</option></select></label><span id="own" class="grp" hidden><input type="number" id="smin" aria-label="Scale from"><span>to</span><input type="number" id="smax" aria-label="Scale to"></span></span></div>
+<p>Thin line: lowest to highest. Thick body: the middle half of the day's readings. The scale setting applies to B, C and the single-day chart.</p><div id="b"></div></section>
+<section><h2>C. Daily change</h2><p>Thick body: first to last reading of the day. Thin line: lowest to highest.</p><div id="c"></div></section>
+<section><h2>D. Time in each colour band</h2><p>Share of each day's readings. Faded days have under 12 hours of readings.</p><div id="d"></div></section>
+<section><div class="head"><h2>E. Typical day</h2><span class="grp"><button data-ez="full">Full limits</button><button data-ez="close">Close-up</button></span></div><p>Blue line: average at that time of day. Blue shading: where 8 in 10 readings fall. Dots: the highest and lowest ever seen at that time, in the colour of their band.</p><div id="e"></div></section>
+<section><div class="head"><h2>Unusual events</h2><span class="grp" id="evf"></span></div><p>Newest first. Click one to see that day.</p><div class="scroll"><table><thead><tr><th>When</th><th>What</th><th>Details</th></tr></thead><tbody id="ev"></tbody></table></div><button id="more" hidden>Show more</button></section>
+<section><details><summary>Daily figures as a table</summary><div class="scroll"><table><thead><tr><th>Day</th><th>Highest</th><th>Highest 10-min average</th><th>Average</th><th>Lowest</th><th>Hours recorded</th></tr></thead><tbody id="tab"></tbody></table></div></details></section>
+<section><details><summary>Colour settings</summary><p>The legal limits are 216.2 V and 253 V. The yellow and orange levels are suggestions: change them to suit.</p><div class="row" id="lev"></div><p id="levmsg"></p><button id="levreset">Reset</button></details></section>
+</main><div id="tip"></div>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),W=1080,L=46,R=74,PW=W-L-R;
+const DEF={lr:216.2,lo:220,ly:224,hy:246,ho:250,hr:253},LN={lr:'Low red below',lo:'Low orange below',ly:'Low yellow below',hy:'High yellow from',ho:'High orange from',hr:'High red above'};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let T={...DEF,...store.get('levels',{})},S={src:'input',from:null,to:null,day:null,hm:0,scale:'close',smin:230,smax:256,ez:'full',ev:'high'},ST={},D=null,DAY=null,Z=null,evN=15,seq=0;
+const band=v=>v>T.hr?3:v>=T.ho?2:v>=T.hy?1:v<T.lr?-3:v<T.lo?-2:v<T.ly?-1:0,col=v=>`var(--b${Math.abs(band(v))})`;
+const p2=n=>String(n).padStart(2,'0'),iso=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`,dt=s=>new Date(s+'T12:00'),add=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)},span=(a,b)=>Math.round((dt(b)-dt(a))/864e5);
+const nice=s=>dt(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}),short=s=>dt(s).toLocaleDateString('en-GB',{day:'numeric',month:'short'}),hm=m=>p2(m/60|0)+':'+p2(m%60);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),f1=v=>(+v).toFixed(1).replace('.0','');
+const heat=v=>{const p=Math.round((v*v/52900-1)*100);return `${Math.abs(p)}% ${p<0?'less':'more'} heat than at 230 V`};
+const svg=(h,b,l)=>`<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(l)}">${b}</svg>`;
+const quant=(h,p)=>{const n=h.reduce((a,x)=>a+x[1],0);let k=p*(n-1);for(const [v,c] of h){if(k<c)return v;k-=c}return h.at(-1)[0]},avg=h=>h.reduce((a,x)=>a+x[0]*x[1],0)/h.reduce((a,x)=>a+x[1],0);
+function scale(kind){if(kind=='full')return[210,260];if(kind=='own'&&S.smax-S.smin>=2)return[S.smin,S.smax];const h=D.days.filter(d=>d.n).map(d=>d.hist);if(!h.length)return[230,256];return[Math.floor((Math.min(...h.map(x=>x[0][0]))-2)/5)*5,Math.ceil((Math.max(T.hr,...h.map(x=>x.at(-1)[0]))+2)/5)*5]}
+function axis(lo,hi,top,h,zones){const y=v=>top+(hi-v)/(hi-lo)*h,cl=v=>Math.max(lo,Math.min(hi,v));let s='';
+ if(zones)for(const [a,b,c] of [[lo,T.lr,3],[T.lr,T.lo,2],[T.lo,T.ly,1],[T.ly,T.hy,0],[T.hy,T.ho,1],[T.ho,T.hr,2],[T.hr,hi,3]]){const A=y(cl(b)),B=y(cl(a));if(B>A)s+=`<rect x="${L}" y="${A}" width="${PW}" height="${B-A}" fill="var(--b${c})" opacity="${c?.24:.1}"/>`}
+ const step=[1,2,5,10,20,50].find(q=>(hi-lo)/q<=10)||100;for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v} V</text>`;
+ for(const v of [T.lr,T.hr])if(v>lo&&v<hi)s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-R+5}" y="${y(v)+4}">Limit ${v} V</text>`;
+ return[y,s]}
+const X=n=>{const w=PW/n;return[w,i=>L+w*(i+.5)]};
+function dates(days,x,y){const k=Math.max(1,Math.ceil(days.length/14));return days.map((d,i)=>i%k?'':`<text x="${x(i)}" y="${y}" text-anchor="middle">${short(d.d)}</text>`).join('')}
+const gapcol=(d,x,w,y,h)=>`<rect x="${x-w/2+w*.05}" y="${y}" width="${w*.9}" height="${h}" fill="var(--none)" data-t="${nice(d.d)}&#10;No readings"/>`;
+function dayTip(d){return `${nice(d.d)}\nHighest ${d.hist.at(-1)[0]} V, lowest ${d.hist[0][0]} V\nAverage ${f1(avg(d.hist))} V\n${d.ten?`Highest 10-minute average ${f1(d.ten[0])} V\n`:''}${(d.n/60).toFixed(1)} hours recorded\nAt the peak: ${heat(d.hist.at(-1)[0])}`}
+const worst=h=>{const a=h[0][0],b=h.at(-1)[0];return Math.abs(band(a))>Math.abs(band(b))?a:b};
+function candles(kind){const [lo,hi]=scale(S.scale),[y,s0]=axis(lo,hi,14,240),[w,x]=X(D.days.length),bw=Math.max(1.5,Math.min(16,w*.6)),cy=v=>Math.max(14,Math.min(254,y(v)));let s=s0;
+ D.days.forEach((d,i)=>{if(!d.n){s+=gapcol(d,x(i),w,14,240);return}const a=kind=='b'?quant(d.hist,.25):Math.min(d.o,d.c),b=kind=='b'?quant(d.hist,.75):Math.max(d.o,d.c),c=col(worst(d.hist));
+ s+=`<g data-day="${d.d}" data-t="${esc(dayTip(d)+(kind=='c'?`\nFirst ${d.o} V, last ${d.c} V`:''))}"><rect x="${x(i)-w/2}" y="14" width="${w}" height="240" fill="transparent"/><line x1="${x(i)}" x2="${x(i)}" y1="${cy(d.hist.at(-1)[0])}" y2="${cy(d.hist[0][0])}" stroke="${c}" stroke-width="${Math.min(2,w*.3)}"/><rect x="${x(i)-bw/2}" y="${cy(b)-1.5}" width="${bw}" height="${cy(a)-cy(b)+3}" rx="${Math.min(2,bw/3)}" fill="${c}"/></g>`});
+ return svg(280,s+dates(D.days,x,274),'Daily voltage range')}
+function draw(){if(!D)return;const days=D.days,ok=days.filter(d=>d.n),[w,x]=X(days.length);
+ document.querySelectorAll('button[data-src]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.src==S.src));document.querySelectorAll('[data-hm]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.hm==S.hm));document.querySelectorAll('[data-ez]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ez==S.ez));
+ document.querySelectorAll('[data-p]').forEach(b=>{const p=+b.dataset.p;b.setAttribute('aria-pressed',S.to==ST.last&&(p?S.from==add(ST.last,1-p):S.from==ST.first))});
+ $('from').value=S.from;$('to').value=S.to;$('scale').value=S.scale;$('own').hidden=S.scale!='own';$('smin').value=S.smin;$('smax').value=S.smax;
+ $('key').innerHTML=[[0,`${T.ly} to ${T.hy} V, normal`],[1,`${T.lo} to ${T.ly} V or ${T.hy} to ${T.ho} V`],[2,`${T.lr} to ${T.lo} V or ${T.ho} to ${T.hr} V`],[3,`Below ${T.lr} V or above ${T.hr} V, outside limits`]].map(([b,t])=>`<span><i style="background:var(--b${b})"></i>${t}</span>`).join('')+'<span><i style="background:var(--none)"></i>No reading</span>';
+ const all=new Map;ok.forEach(d=>d.hist.forEach(([v,c])=>all.set(v,(all.get(v)||0)+c)));const H=[...all].sort((a,b)=>a[0]-b[0]),n=H.reduce((a,q)=>a+q[1],0);
+ if(n){const tens=ok.filter(d=>d.ten),t10=tens.length?Math.max(...tens.map(d=>d.ten[0])):null,warm=H.reduce((a,q)=>a+(band(q[0])>0?q[1]:0),0)/n*100,red=H.reduce((a,q)=>a+(Math.abs(band(q[0]))==3?q[1]:0),0);
+ const mins=days.reduce((a,d)=>a+(d.d==ST.last?ST.lastMin+1:d.d==ST.first?1440-ST.firstMin:1440),0);
+ $('tiles').innerHTML=[[H.at(-1)[0]+' V','Highest reading. '+heat(H.at(-1)[0])],[t10==null?'None':f1(t10)+' V','Highest 10-minute average. The legal limit is judged on these'],[f1(avg(H))+' V','Average. '+heat(avg(H))],[warm.toFixed(1)+'%',`of readings at ${T.hy} V or more`],[red.toLocaleString('en-GB'),'readings outside the limits'],[Math.round(Math.min(1,n/mins)*100)+'%','of this period recorded']].map(([a,b])=>`<div class="tile"><b>${a}</b><span>${b}</span></div>`).join('')}
+ else $('tiles').innerHTML='<div class="tile"><b>No readings</b><span>Try other dates</span></div>';
+ let s='';const rh=12;for(let h=0;h<24;h++){if(h%3==0)s+=`<text x="${L-6}" y="${8+h*rh+10}" text-anchor="end">${p2(h)}:00</text>`;days.forEach((d,i)=>{const c=d.n?d.hours[h]:null,g=w>6?1:w*.08;s+=`<rect x="${x(i)-w/2+g}" y="${8+h*rh+1}" width="${w-2*g}" height="${rh-2}" rx="${w>6?2:0}" fill="${c?col(c[S.hm]):'var(--none)'}" ${d.n?`data-day="${d.d}"`:''} data-t="${nice(d.d)}, ${p2(h)}:00&#10;${c?`Average ${c[0]} V&#10;Highest ${c[1]} V, lowest ${c[2]} V&#10;${heat(c[0])} on average`:'No readings'}"/>`})}
+ $('a').innerHTML=svg(320,s+dates(days,x,312),'Voltage by day and hour');$('b').innerHTML=candles('b');$('c').innerHTML=candles('c');
+ s='';for(const p of [0,50,100])s+=`<line x1="${L}" x2="${W-R}" y1="${172-p*1.6}" y2="${172-p*1.6}" stroke="var(--grid)"/><text x="${L-6}" y="${176-p*1.6}" text-anchor="end">${p}%</text>`;
+ days.forEach((d,i)=>{if(!d.n){s+=gapcol(d,x(i),w,12,160);return}const c=Array(7).fill(0);d.hist.forEach(([v,k])=>c[band(v)+3]+=k/d.n*100);const nm=[`Below ${T.lr} V`,`${T.lr} to ${T.lo} V`,`${T.lo} to ${T.ly} V`,`${T.ly} to ${T.hy} V`,`${T.hy} to ${T.ho} V`,`${T.ho} to ${T.hr} V`,`Above ${T.hr} V`];let y=172,g=w>6?1.5:w*.1;
+ s+=`<g data-day="${d.d}" opacity="${d.n<720?.45:1}" data-t="${nice(d.d)}, ${(d.n/60).toFixed(1)} hours recorded&#10;${c.map((q,b)=>q?`${nm[b]}: ${q.toFixed(1)}%`:'').filter(Boolean).reverse().join('&#10;')}"><rect x="${x(i)-w/2}" y="12" width="${w}" height="160" fill="transparent"/>`;c.forEach((q,b)=>{if(q){const h=q*1.6;y-=h;s+=`<rect x="${x(i)-w/2+g}" y="${y}" width="${w-2*g}" height="${Math.max(h-(h>4?1.5:0),1)}" fill="var(--b${Math.abs(b-3)})"/>`}});s+='</g>'});
+ $('d').innerHTML=svg(200,s+dates(days,x,192),'Share of time in each band');
+ {const [lo,hi]=scale(S.ez),[y,s0]=axis(lo,hi,12,260,true),[pw,px]=X(48);s=s0;const seg=[];let cur=null;D.slots.forEach((h,i)=>{if(h.length){if(!cur)seg.push(cur=[]);cur.push([i,h])}else cur=null});
+ for(const g of seg)s+=`<path d="M${g.map(([i,h])=>px(i)+','+y(quant(h,.9))).join('L')}L${[...g].reverse().map(([i,h])=>px(i)+','+y(quant(h,.1))).join('L')}Z" fill="var(--blue)" opacity=".25"/><path d="M${g.map(([i,h])=>px(i)+','+y(avg(h))).join('L')}" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round"/>`;
+ D.slots.forEach((h,i)=>{if(i%6==0)s+=`<text x="${px(i)}" y="290" text-anchor="middle">${hm(i*30)}</text>`;if(!h.length)return;for(const v of [h[0][0],h.at(-1)[0]])s+=`<circle cx="${px(i)}" cy="${y(v)}" r="4" fill="${col(v)}" stroke="var(--card)" stroke-width="1.5"/>`;
+ s+=`<rect x="${px(i)-pw/2}" y="12" width="${pw}" height="260" fill="transparent" data-t="${hm(i*30)} to ${hm((i*30+30)%1440)}&#10;Average ${f1(avg(h))} V&#10;8 in 10 readings: ${quant(h,.1)} to ${quant(h,.9)} V&#10;Highest ${h.at(-1)[0]} V, lowest ${h[0][0]} V"/>`});$('e').innerHTML=svg(298,s,'Typical voltage by time of day, with limits')}
+ $('tab').innerHTML=[...ok].reverse().map(d=>`<tr data-day="${d.d}"><td>${nice(d.d)}</td><td>${d.hist.at(-1)[0]} V</td><td>${d.ten?f1(d.ten[0])+' V':'-'}</td><td>${f1(avg(d.hist))} V</td><td>${d.hist[0][0]} V</td><td>${(d.n/60).toFixed(1)}</td></tr>`).join('');
+ events();drawDay()}
+const EN={high:'High',low:'Low',jump:'Sudden jump',gap:'No readings',battery:'On battery'};
+function events(){const c={};D.events.forEach(e=>c[e.type]=(c[e.type]||0)+1);$('evf').innerHTML=Object.entries(EN).map(([k,n])=>`<button data-ev="${k}" aria-pressed="${S.ev==k}">${n} (${c[k]||0})</button>`).join('');
+ const when=t=>nice(t.slice(0,10))+', '+t.slice(11,16),len=e=>{const m=Math.round((new Date(e.end.replace(' ','T'))-new Date(e.start.replace(' ','T')))/6e4);return m<90?m+' min':m<2880?(m/60).toFixed(1)+' hours':(m/1440).toFixed(1)+' days'};
+ const why={off:'Nothing logged: the Synology was probably off',unreachable:"The Synology couldn't reach the UPS",mixed:"Partly nothing logged, partly the Synology couldn't reach the UPS"};
+ const txt=e=>e.type=='gap'?`${len(e)}. ${why[e.cause]}`:e.type=='jump'?`${e.from} V to ${e.v} V`:e.type=='battery'?(e.v==null?'Reported without a voltage, so possibly a start-up glitch':`${len(e)}`):`${e.type=='high'?'Peak':'Lowest'} ${e.v} V, ${e.start==e.end?'one reading':'for '+len(e)}. ${heat(e.v)}`;
+ const list=D.events.filter(e=>e.type==S.ev);$('ev').innerHTML=list.slice(0,evN).map(e=>`<tr data-day="${e.start.slice(0,10)}" data-at="${e.start.slice(11,16)}"><td>${when(e.start)}</td><td>${EN[e.type]}</td><td>${txt(e)}</td></tr>`).join('')||'<tr><td colspan="3">None in this period</td></tr>';$('more').hidden=list.length<=evN}
+function drawDay(){$('daybox').hidden=!S.day;if(!S.day||!DAY)return;$('dayname').textContent=dt(S.day).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+(S.src=='input'?', input':', output');$('dzoom').hidden=!Z;
+ const [a,b]=Z||[0,1440],[lo,hi]=scale(S.scale),[y,s0]=axis(lo,hi,14,220),x=m=>L+(m-a)/(b-a)*PW,w=PW/(b-a),pts=DAY.filter(p=>p[0]>=a&&p[0]<b&&p[1]!=null);let s='',m=a;
+ for(const p of [...pts,[b,0]]){if(p[0]-m>2)s+=`<rect x="${x(m)}" y="14" width="${x(p[0])-x(m)}" height="220" fill="var(--none)"/>`;m=p[0]+1}
+ s+=s0;const step=[5,10,15,30,60,120,180].find(q=>(b-a)/q<=12);for(let t=Math.ceil(a/step)*step;t<=b;t+=step)s+=`<text x="${x(t)}" y="250" text-anchor="middle">${hm(t)}</text>`;
+ const cy=v=>Math.max(14,Math.min(234,y(v)));let path='',pv=-9;for(const p of pts){path+=(p[0]-pv>3?'M':'L')+(x(p[0])+w/2)+','+cy(p[1]);pv=p[0]}s+=`<path d="${path}" fill="none" stroke="var(--line)" stroke-width="1"/>`;
+ const r=Math.max(1.6,Math.min(5,w/2));for(const p of pts)s+=`<circle cx="${x(p[0])+w/2}" cy="${cy(p[1])}" r="${r}" fill="${col(p[1])}"/>`;
+ s+=`<rect id="sel" y="14" height="220" fill="var(--blue)" opacity=".2" width="0"/><rect id="plot" x="${L}" y="14" width="${PW}" height="220" fill="transparent" style="cursor:crosshair"/>`;$('day').innerHTML=svg(258,s,'Voltage through the day')}
+async function get(u){const r=await fetch(u);if(!r.ok)throw Error(r.status);return r.json()}
+async function load(){const q=++seq;try{const [d,y]=await Promise.all([get(`api/report?source=${S.src}&from=${S.from}&to=${S.to}&high=${T.ho}&low=${T.lo}`),S.day?get(`api/day?source=${S.src}&date=${S.day}`):null]);if(q!=seq)return;D=d;DAY=y;draw();location.replace('#'+new URLSearchParams({src:S.src,from:S.from,to:S.to,...(S.day?{day:S.day}:{})}))}catch(e){if(q==seq){$('status').textContent="Couldn't load the readings. Try refreshing the page.";$('status').className='warn'}}}
+async function status(){const s=await get('api/status');if(!s.last)throw Error('empty');ST={first:s.first.slice(0,10),last:s.last.slice(0,10),firstMin:+s.first.slice(11,13)*60+ +s.first.slice(14,16),lastMin:+s.last.slice(11,13)*60+ +s.last.slice(14,16)};const old=s.log_age_s==null||s.log_age_s>600;$('status').textContent=old?`Logging may have stopped. Last entry ${nice(ST.last)}, ${s.last.slice(11,16)}`:`Logging now. Last entry ${s.last.slice(11,16)}`;$('status').className=old?'warn':''}
+const clamp=()=>{if(S.from>S.to)[S.from,S.to]=[S.to,S.from]};
+function openDay(d,at){S.day=d;Z=null;if(at){const m=+at.slice(0,2)*60+ +at.slice(3);const a=Math.max(0,Math.min(1320,m-60));Z=[a,a+120]}if(d<S.from||d>S.to){const n=span(S.from,S.to);S.to=d;S.from=add(d,-n)}load().then(()=>$('daybox').scrollIntoView({behavior:'smooth',block:'center'}))}
+document.onclick=e=>{const b=e.target.closest('button'),g=e.target.closest('[data-day]');if(b){const s=b.dataset;
+ if(s.src){S.src=s.src;load()}else if(s.p){const n=+s.p;S.to=ST.last;S.from=n?add(ST.last,1-n):ST.first;load()}else if(s.hm){S.hm=+s.hm;draw()}else if(s.ez){S.ez=s.ez;draw()}else if(s.ev){S.ev=s.ev;evN=15;events()}
+ else if(b.id=='more'){evN+=50;events()}else if(b.id=='back'||b.id=='fwd'){const n=(span(S.from,S.to)+1)*(b.id=='back'?-1:1);S.from=add(S.from,n);S.to=add(S.to,n);load()}
+ else if(b.id=='latest')openDay(ST.last);else if(b.id=='dprev')openDay(add(S.day,-1));else if(b.id=='dnext')openDay(add(S.day,1));else if(b.id=='dzoom'){Z=null;drawDay()}else if(b.id=='dclose'){S.day=null;load()}
+ else if(b.id=='levreset'){T={...DEF};store.set('levels',T);levels();load()}}
+ else if(g)openDay(g.dataset.day,g.dataset.at)};
+for(const i of ['from','to'])$(i).onchange=e=>{if(!e.target.value)return;S[i]=e.target.value;clamp();load()};
+$('scale').onchange=e=>{S.scale=e.target.value;draw()};for(const i of ['smin','smax'])$(i).onchange=e=>{if(e.target.value!=='')S[i]=+e.target.value;draw()};
+function levels(){$('lev').innerHTML=Object.keys(DEF).map(k=>`<label>${LN[k]} <input type="number" step="0.1" data-l="${k}" value="${T[k]}"> V</label>`).join('');$('levmsg').textContent=''}
+$('lev').onchange=()=>{const n={};document.querySelectorAll('[data-l]').forEach(i=>n[i.dataset.l]=parseFloat(i.value));const v=Object.keys(DEF).map(k=>n[k]);if(v.some((q,i)=>!(q>(i?v[i-1]:0)))){$('levmsg').textContent='Each level must be higher than the one before it. Nothing changed yet.';return}$('levmsg').textContent='';T=n;store.set('levels',T);load()};
+let drag=null;const mins=e=>{const r=$('plot').getBoundingClientRect(),[a,b]=Z||[0,1440];return a+Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*(b-a)};
+document.onpointerdown=e=>{if(e.target.id=='plot'){e.preventDefault();drag=mins(e)}};
+document.onpointerup=e=>{if(drag==null||!$('plot')){drag=null;return}const a=Math.floor(Math.min(drag,mins(e))),b=Math.ceil(Math.max(drag,mins(e)));drag=null;if(b-a>=5)Z=[a,Math.min(1440,b)];drawDay()};
+document.onpointermove=e=>{const t=$('tip');let text='';if(e.target.id=='plot'){const m=mins(e),near=DAY.filter(p=>p[1]!=null&&Math.abs(p[0]+.5-m)<=2).sort((p,q)=>Math.abs(p[0]+.5-m)-Math.abs(q[0]+.5-m))[0];text=near?`${hm(near[0])}\n${near[1]} V\n${heat(near[1])}`:`${hm(Math.min(1439,m|0))}\nNo reading`;
+ if(drag!=null){const [a,b]=Z||[0,1440],x=q=>L+(q-a)/(b-a)*PW,s=$('sel');s.setAttribute('x',x(Math.min(drag,m)));s.setAttribute('width',Math.abs(x(m)-x(drag)))}}
+ else text=e.target.closest?.('[data-t]')?.dataset.t||'';t.style.display=text?'block':'none';t.textContent=text;t.style.left=Math.min(e.clientX+14,innerWidth-t.offsetWidth-8)+'px';t.style.top=Math.min(e.clientY+14,innerHeight-t.offsetHeight-8)+'px'};
+(async()=>{levels();try{await status()}catch{$('status').textContent='No readings imported yet. Refresh in a minute.';return}
+ const h=new URLSearchParams(location.hash.slice(1)),ok=k=>/^\d{4}-\d\d-\d\d$/.test(h.get(k)||'')&&h.get(k);S.to=ok('to')||ST.last;S.from=ok('from')||[ST.first,add(ST.last,-89)].sort()[1];S.day=ok('day')||null;if(h.get('src')=='output')S.src='output';clamp();await load();
+ setInterval(async()=>{if(document.hidden||drag!=null)return;const was=ST.last;try{await status()}catch{return}if(S.to==was){if(ST.last!=was){S.from=add(S.from,span(was,ST.last));S.to=ST.last}load()}},3e5)})();
+</script></body></html>

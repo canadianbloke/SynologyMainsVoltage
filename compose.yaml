@@ -1,0 +1,19 @@
+# Synology Container Manager project. Copy .env.example to .env and fill it in first.
+services:
+  mains-voltage:
+    build: .
+    image: mains-voltage:1
+    container_name: mains-voltage
+    restart: unless-stopped
+    user: "${APP_UID}:${APP_GID}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["8765:8765"]
+    volumes:
+      - "${UPS_LOG_FOLDER}:/ups:ro"
+      - ./data:/data
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "3" }
